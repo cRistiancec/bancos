@@ -5,15 +5,16 @@ Sistema Financiero Privado
 Punto de entrada con diagnostico de errores de inicio.
 """
 
+import logging
+
 import streamlit as st
-import traceback
 
 try:
     from config.nav_registry import construir_navegacion
     pagina_actual = construir_navegacion()
     pagina_actual.run()
-except Exception as e:
-    st.error(f"**ERROR DE INICIO: {type(e).__name__}**")
-    st.error(str(e))
-    st.code(traceback.format_exc(), language="python")
-    st.warning("Revisa los logs de la app para mas detalles.")
+except Exception:
+    # El detalle va al log del servidor; al visitante no se le muestran rutas
+    # ni codigo interno.
+    logging.getLogger(__name__).exception("Error de inicio de la aplicacion")
+    st.error("No se pudo cargar esta seccion. Intenta recargar la pagina en unos minutos.")
