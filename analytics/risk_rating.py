@@ -69,7 +69,10 @@ def calcular_calificaciones_sistema(df_camel: pd.DataFrame, fecha) -> pd.DataFra
 
     for banco in bancos:
         scores_camel = calcular_score_camel(df_camel, banco, fecha)
-        score_camel = sum(scores_camel.values()) / len(scores_camel)
+        disponibles = [v for v in scores_camel.values() if pd.notna(v)]
+        if not disponibles:
+            continue  # ninguna dimension CAMEL con dato -- no se califica
+        score_camel = sum(disponibles) / len(disponibles)
 
         severidad_resiliencia = resiliencia_por_banco.get(banco, 'SIN_DATO')
         score_resiliencia = SEVERIDAD_A_SCORE.get(severidad_resiliencia)
@@ -86,6 +89,8 @@ def calcular_calificaciones_sistema(df_camel: pd.DataFrame, fecha) -> pd.DataFra
             'calificacion': _letra_calificacion(score_final),
         })
 
+    if not filas:
+        return pd.DataFrame(columns=['banco', 'score_camel', 'score_resiliencia', 'score_final', 'calificacion'])
     return pd.DataFrame(filas).sort_values('score_final', ascending=False)
 
 

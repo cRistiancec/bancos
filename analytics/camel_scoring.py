@@ -13,6 +13,7 @@ RANGOS_HEATMAP para colorear sus heatmaps -- no son cifras regulatorias,
 son una escala de lectura visual documentada aqui.
 """
 
+import numpy as np
 import pandas as pd
 from typing import Optional
 
@@ -30,6 +31,10 @@ CODIGO_A_TIPO_RANGO = {
 
 # Direccion: para estos codigos, un valor MAYOR es PEOR (el resto: mayor es mejor)
 MAYOR_ES_PEOR = {'MOR_TOT'}
+
+# Ratios cuyo denominador es un margen: si salen negativos es porque el margen
+# es negativo, que es el peor caso posible y no un gasto "bajo".
+NEGATIVO_ES_PEOR = {'GO_MNF'}
 
 # Rango de referencia [min, max] y direccion para el score 0-100 por dimension
 # CAMEL, reutilizando los mismos rangos de referencia visual que pages/4_CAMEL.py
@@ -84,6 +89,19 @@ def _normalizar_0_100(valor: float, rango: tuple, mayor_es_mejor: bool) -> float
     return normalizado if mayor_es_mejor else 100.0 - normalizado
 
 
+def valores_para_color(valores, codigo: str, rango: Optional[tuple]):
+    """Valores con los que se colorea un heatmap (no los que se muestran).
+
+    En los ratios de NEGATIVO_ES_PEOR un valor negativo se lleva al extremo
+    malo de la escala; de lo contrario quedaria recortado a zmin (verde).
+    """
+    if codigo not in NEGATIVO_ES_PEOR or not rango:
+        return valores
+    color = np.array(valores, dtype=float, copy=True)
+    color[color < 0] = rango[1]
+    return color
+
+
 def obtener_valor_indicador(df_camel: pd.DataFrame, banco: str, codigo: str, fecha) -> Optional[float]:
     """Valor de un indicador CAMEL para un banco en una fecha (o la fecha
     disponible mas cercana anterior, para manejar indicadores con rezago
@@ -106,12 +124,16 @@ def obtener_valor_indicador(df_camel: pd.DataFrame, banco: str, codigo: str, fec
 
 def calcular_score_camel(df_camel: pd.DataFrame, banco: str, fecha) -> dict:
     """Score 0-100 por dimension (C, A, M, E, L) para un banco en una fecha,
-    listo para alimentar charts.crear_radar_camel.
+    listo para alimentar charts.crear_radar_camel. Una dimension sin dato
+    devuelve NaN (no 0, que se leeria como el peor desempeno posible).
     """
     scores = {}
     for dimension, cfg in DIMENSIONES_CAMEL.items():
         valor = obtener_valor_indicador(df_camel, banco, cfg['codigo'], fecha)
-        if valor is None:
+        if valor is None or pd.isna(valor):
+            scores[dimension] = float('nan')
+            continue
+        if cfg['codigo'] in NEGATIVO_ES_PEOR and valor < 0:
             scores[dimension] = 0.0
             continue
         # Los indicadores de camel.parquet estan en fraccion (0-1); los
@@ -130,18 +152,21 @@ def calcular_score_promedio_sistema(df_camel: pd.DataFrame, fecha) -> dict:
     for dimension, cfg in DIMENSIONES_CAMEL.items():
         df_ind = df_camel[df_camel['codigo'] == cfg['codigo']]
         if df_ind.empty:
-            scores[dimension] = 0.0
+            scores[dimension] = float('nan')
             continue
 
         df_fecha = df_ind[df_ind['fecha'] == fecha]
         if df_fecha.empty:
             anteriores = df_ind[df_ind['fecha'] <= fecha]
             if anteriores.empty:
-                scores[dimension] = 0.0
+                scores[dimension] = float('nan')
                 continue
             fecha_usar = anteriores['fecha'].max()
             df_fecha = df_ind[df_ind['fecha'] == fecha_usar]
 
-        promedio_pct = df_fecha['valor'].mean() * 100
+        valores = df_fecha['valor']
+        if cfg['codigo'] in NEGATIVO_ES_PEOR:
+            valores = valores.mask(valores < 0, cfg['rango'][1] / 100)
+        promedio_pct = valores.mean() * 100
         scores[dimension] = _normalizar_0_100(promedio_pct, cfg['rango'], cfg['mayor_es_mejor'])
     return scores
