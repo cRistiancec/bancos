@@ -76,17 +76,15 @@ bancos/
 
 ---
 
-## ⚙️ Pipeline ETL automático
+## ⚙️ Actualización mensual
 
-El sistema se actualiza automáticamente mediante **GitHub Actions**:
+GitHub Actions ejecuta un ciclo del día 13 al 22 de cada mes (hora de Ecuador):
 
-1. **Descarga** los archivos ZIP desde el portal SBS Ecuador
-2. **Procesa** Balance, P&G e Indicadores CAMEL de cada banco
-3. **Valida** la integridad (23 bancos, sin pérdida de datos históricos)
-4. **Genera** los archivos `master_data/*.parquet` actualizados
-5. **Commit** automático de los nuevos datos al repositorio
+1. **13–20:** descarga de la SBS, procesa Balance, P&G y CAMEL, valida y deja el resultado en una rama `release/datos-AAAA-MM`. Si la fuente aún no publicó, reintenta al día siguiente.
+2. **21:** validación contra los datos publicados y pruebas.
+3. **22:** si todo pasa, integra los datos en la rama principal.
 
-La actualización se dispara manualmente o puede programarse mensualmente.
+Detalle y ejecución manual: [docs/AUTOMATIZACION.md](docs/AUTOMATIZACION.md).
 
 **Cobertura temporal:** enero 2003 – presente  
 **Fuente de datos:** [SBS Ecuador – Series Históricas](https://www.superbancos.gob.ec/estadisticas/)
@@ -95,21 +93,28 @@ La actualización se dispara manualmente o puede programarse mensualmente.
 
 ## 🚀 Ejecución local
 
-### Requisitos
+Requiere Python 3.12.
 
 ```bash
-pip install streamlit pandas pyarrow plotly requests openpyxl
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py
 ```
 
-### Iniciar el dashboard
+### Pruebas
 
 ```bash
-streamlit run app.py
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ### Actualizar datos manualmente
 
+Requiere Google Chrome. Tarda unos 25 minutos.
+
 ```bash
+pip install -r requirements-scraping.txt
 python scripts/actualizar_datos.py
 ```
 
