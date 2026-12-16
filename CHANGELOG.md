@@ -4,6 +4,22 @@ Nota: Este changelog incluye entradas historicas de modulos y archivos que ya no
 
 Registro de cambios y mejoras de la plataforma.
 
+## [Sin publicar] — 2026-12-16
+
+Auditoría y correcciones. Autor: Eco. Cristian Coronel Quezada, MBA.
+
+### Corregido
+- CAMEL: un margen financiero neto negativo daba 100/100 en Gestión; ahora puntúa 0. Cambia la calificación de los bancos afectados.
+- CAMEL: una dimensión sin dato se muestra como "sin dato" en lugar de 0.
+- ETL: "Atlántida" y "Pacífico" llegan en Unicode NFD y no se emparejaban con el histórico.
+- ETL: se valida la etiqueta de cada fila de la hoja CAMEL antes de extraerla.
+- ETL: se carga el mes intermedio cuando la fuente va atrasada.
+
+### Cambiado
+- Actualización automática en ciclo 13–22 con rama candidata (`docs/AUTOMATIZACION.md`).
+
+---
+
 ## [Sin publicar]
 
 ### Rebranding a DATA METRICS y preparación para Codespaces/Streamlit Cloud
