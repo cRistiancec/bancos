@@ -1,5 +1,5 @@
 {
-  "ultima_actualizacion": "2026-09-17T17:38:04.526393",
+  "ultima_actualizacion": "2026-12-16T10:48:21.857785",
   "bancos_procesados": [
     "Amazonas",
     "Atlantida",
@@ -27,9 +27,9 @@
   ],
   "bancos_error": [],
   "total_bancos": 23,
-  "total_registros": 8215569,
+  "total_registros": 8334930,
   "fecha_min": "2003-01-31 00:00:00",
-  "fecha_max": "2026-08-31 00:00:00",
+  "fecha_max": "2026-11-30 00:00:00",
   "hojas_procesadas": [
     "BAL"
   ]
