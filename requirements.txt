@@ -1,6 +1,10 @@
-# Radar Bancario Ecuador - Dependencies
+# Sistema Financiero Privado - dependencias de la app
+# Versiones fijadas a las verificadas con la suite de pruebas en Python 3.12.
 streamlit==1.53.1
-plotly
-reportlab
-scikit-learn
-statsmodels
+pandas==2.3.0
+numpy==2.3.1
+pyarrow==23.0.0
+plotly==7.2.0
+reportlab==5.1.0
+scikit-learn==1.10.0
+statsmodels==0.15.0
