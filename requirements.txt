@@ -1,8 +1,9 @@
 # Sistema Financiero Privado - dependencias de la app
-# Versiones fijadas a las verificadas con la suite de pruebas en Python 3.12.
+# Versiones fijadas, con binarios disponibles de Python 3.12 a 3.14 (Streamlit Cloud
+# puede arrancar la app en 3.14). Antes de subir un pin, comprobarlo en ambos.
 streamlit==1.53.1
-pandas==2.3.0
-numpy==2.3.1
+pandas==2.3.3
+numpy==2.3.5
 pyarrow==23.0.0
 plotly==7.2.0
 reportlab==5.1.0
