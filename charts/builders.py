@@ -282,7 +282,11 @@ def crear_radar_camel(
     categorias = ['Capital (C)', 'Activos (A)', 'Management (M)', 'Earnings (E)', 'Liquidity (L)']
     keys = ['C', 'A', 'M', 'E', 'L']
 
-    r_valores = [valores.get(k, 0) for k in keys]
+    categorias = [
+        c if pd.notna(valores.get(k)) else f"{c} — sin dato"
+        for c, k in zip(categorias, keys)
+    ]
+    r_valores = [valores.get(k) for k in keys]
     r_valores.append(r_valores[0])
     categorias_cerradas = categorias + [categorias[0]]
 

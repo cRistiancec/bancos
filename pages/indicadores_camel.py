@@ -26,7 +26,7 @@ from config.indicator_mapping import (
 )
 from config.theme_tokens import COLORES
 from charts.builders import crear_radar_camel
-from analytics.camel_scoring import calcular_score_camel, calcular_score_promedio_sistema
+from analytics.camel_scoring import calcular_score_camel, calcular_score_promedio_sistema, valores_para_color
 
 render_page("Indicadores CAMEL", icono="📈")
 
@@ -161,9 +161,10 @@ def crear_heatmap_indicador_camel(df: pd.DataFrame, codigo: str, nombre_indicado
         zmid = 0 if codigo in ['ROA', 'ROE'] else (rango[0] + rango[1]) / 2
 
     fig = go.Figure(data=go.Heatmap(
-        z=heatmap_data.values, x=heatmap_data.columns, y=heatmap_data.index, colorscale=colorscale,
+        z=valores_para_color(heatmap_data.values, codigo, rango), customdata=heatmap_data.values,
+        x=heatmap_data.columns, y=heatmap_data.index, colorscale=colorscale,
         zmid=zmid, zmin=rango[0] if rango else None, zmax=rango[1] if rango else None,
-        hovertemplate='Banco: %{y}<br>Periodo: %{x}<br>Valor: %{z:.1f}%<extra></extra>',
+        hovertemplate='Banco: %{y}<br>Periodo: %{x}<br>Valor: %{customdata:.1f}%<extra></extra>',
     ))
     fig.update_layout(
         title=f"Evolución Mensual: {nombre_indicador} (%)", height=max(400, len(heatmap_data) * 22),
@@ -171,6 +172,8 @@ def crear_heatmap_indicador_camel(df: pd.DataFrame, codigo: str, nombre_indicado
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(color=COLORES['texto_primario']),
     )
     st.plotly_chart(fig, width='stretch')
+    if codigo == 'GO_MNF':
+        st.caption("Un valor negativo indica margen financiero neto negativo y se colorea como el peor caso.")
 
 
 # =============================================================================
