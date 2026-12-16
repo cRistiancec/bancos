@@ -45,6 +45,13 @@ def test_ratio_negativo_no_mejora_el_promedio_del_sistema():
             < calcular_score_promedio_sistema(sano, FECHA)['M'])
 
 
+def test_un_ratio_extremo_no_hunde_el_promedio_del_sistema():
+    # Caso real, nov-2026: un banco con margen casi nulo (5.615 %) llevaba a 0
+    # la nota de Gestion de los 23.
+    df = _df({'A': {'GO_MNF': 0.8}, 'B': {'GO_MNF': 0.8}, 'C': {'GO_MNF': 0.8}, 'D': {'GO_MNF': 56.15}})
+    assert calcular_score_promedio_sistema(df, FECHA)['M'] == pytest.approx(45.0)
+
+
 def test_roe_negativo_no_se_ve_afectado_por_la_regla():
     df = _df({'X': {'ROE': -0.10}})
     assert calcular_score_camel(df, 'X', FECHA)['E'] == pytest.approx(20.0)

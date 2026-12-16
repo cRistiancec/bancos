@@ -164,9 +164,17 @@ def calcular_score_promedio_sistema(df_camel: pd.DataFrame, fecha) -> dict:
             fecha_usar = anteriores['fecha'].max()
             df_fecha = df_ind[df_ind['fecha'] == fecha_usar]
 
-        valores = df_fecha['valor']
         if cfg['codigo'] in NEGATIVO_ES_PEOR:
-            valores = valores.mask(valores < 0, cfg['rango'][1] / 100)
-        promedio_pct = valores.mean() * 100
+            # Ratio no acotado (margen cercano a cero -> miles de %): se
+            # promedian los puntajes por banco, no los ratios, para que una
+            # sola entidad no determine la nota del sistema.
+            puntajes = [
+                0.0 if v < 0 else _normalizar_0_100(v * 100, cfg['rango'], cfg['mayor_es_mejor'])
+                for v in df_fecha['valor'].dropna()
+            ]
+            scores[dimension] = sum(puntajes) / len(puntajes) if puntajes else float('nan')
+            continue
+
+        promedio_pct = df_fecha['valor'].mean() * 100
         scores[dimension] = _normalizar_0_100(promedio_pct, cfg['rango'], cfg['mayor_es_mejor'])
     return scores
