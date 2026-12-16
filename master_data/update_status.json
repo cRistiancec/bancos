@@ -1,6 +1,6 @@
 {
-  "fecha_ejecucion": "2026-09-17T17:39:36.092270",
-  "periodo_objetivo": "AGOSTO 2026",
+  "fecha_ejecucion": "2026-12-16T10:54:12.755058",
+  "periodo_objetivo": "NOVIEMBRE 2026",
   "exitoso": true,
   "pasos_completados": [
     "descarga",
@@ -9,5 +9,5 @@
     "camel",
     "verificacion"
   ],
-  "ultimo_periodo_descargado": "AGOSTO 2026"
+  "ultimo_periodo_descargado": "NOVIEMBRE 2026"
 }
