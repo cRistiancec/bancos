@@ -104,6 +104,29 @@ def validar_directorio_fuentes(
     return inspecciones
 
 
+def hay_mes_nuevo(fecha_fuente, fecha_publicada) -> bool:
+    """True si la fuente trae un corte posterior al ya publicado.
+
+    Se compara contra lo publicado y no contra el mes calendario anterior: si
+    la fuente va dos meses atrasada, el mes intermedio tambien debe cargarse.
+    """
+    if fecha_publicada is None:
+        return True
+    fin = lambda f: pd.Timestamp(f).normalize() + pd.offsets.MonthEnd(0)
+    return fin(fecha_fuente) > fin(fecha_publicada)
+
+
+def fecha_publicada(metadata_path: Path):
+    """Ultimo corte en master_data segun metadata.json, o None si no existe."""
+    import json
+
+    ruta = Path(metadata_path)
+    if not ruta.exists():
+        return None
+    valor = json.loads(ruta.read_text(encoding="utf-8")).get("fecha_max")
+    return pd.Timestamp(valor) if valor else None
+
+
 def validar_zip(ruta: Path) -> list[str]:
     """Comprueba que el ZIP sea integro, seguro y contenga un unico XLSX."""
     ruta = Path(ruta)

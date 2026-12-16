@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT_DIR / "scripts"))
 
 # Importar configuracion
 import config
+from fuente_bancos import fecha_publicada
 from validar_actualizacion import capturar_estado, validar_actualizacion
 
 # =============================================================================
@@ -114,7 +115,7 @@ def verificar_publicacion_completa() -> bool:
         return False
 
 
-def ejecutar_script(script_name: str) -> int:
+def ejecutar_script(script_name: str, timeout: int = 600) -> int:
     """
     Ejecuta un script Python y retorna si fue exitoso.
 
@@ -133,7 +134,7 @@ def ejecutar_script(script_name: str) -> int:
             cwd=str(ROOT_DIR),
             capture_output=True,
             text=True,
-            timeout=600  # 10 minutos maximo
+            timeout=timeout
         )
 
         # Siempre mostrar salida para facilitar diagnostico en CI
@@ -168,7 +169,8 @@ def descargar_datos() -> int:
     log("PASO 1: DESCARGA DE DATOS")
     log("=" * 60)
 
-    return ejecutar_script("descargar.py")
+    # 23 ZIP (~110 MB) mas su validacion no caben en 10 minutos en redes lentas.
+    return ejecutar_script("descargar.py", timeout=2400)
 
 
 def procesar_balance() -> bool:
@@ -362,7 +364,10 @@ def main() -> int:
             if not verificar_archivos_generados():
                 raise RuntimeError("Faltan artefactos del ETL")
 
+            # El corte obtenido puede ser anterior al mes calendario objetivo
+            # (fuente atrasada); descargar.py ya garantizo que es un mes nuevo.
             validar_actualizacion(
+                fecha_esperada=fecha_publicada(MASTER_DATA_DIR / "metadata.json"),
                 estado_anterior=estado_anterior,
                 bancos_esperados=config.NUMERO_ESPERADO_BANCOS,
             )

@@ -1,170 +1,53 @@
 # Automatización mensual de datos
 
-## Objetivo
+Autor: Eco. Cristian Coronel Quezada, MBA
 
-Publicar un nuevo corte mensual solo cuando los 23 boletines por entidad contienen internamente el mes objetivo y los tres datasets resultantes superan la puerta de calidad.
+## Ciclo
 
-La automatización está definida en `.github/workflows/actualizar-datos.yml` y opera sobre la rama `main`.
+GitHub Actions ejecuta `.github/workflows/actualizar-datos.yml` todos los días del 13 al 22 a las 14:17 UTC (09:17 en Ecuador). La decisión de qué hacer cada día está en `scripts/ciclo_mensual.py`.
 
-## Calendario
+| Día (Ecuador) | Situación | Acción |
+|---|---|---|
+| 13–20 | No hay candidata | Descarga, procesa, valida, corre las pruebas y sube `release/datos-AAAA-MM` |
+| 13–20 | Ya hay candidata | Nada (no vuelve a descargar) |
+| 13–21 | La fuente aún no publicó | Nada; reintenta al día siguiente. No es un error |
+| 21 | Hay candidata | Simula la integración: validación contra la rama principal + pruebas |
+| 22 | Hay candidata | Repite validación y pruebas; si pasan, la integra en la rama principal |
+| 22 | La fuente publica ese día | Prepara, valida y publica en la misma corrida |
+| 22 | La fuente nunca publicó | El job falla, para que GitHub avise por correo |
+| Cualquiera | Falla la descarga, la validación o una prueba | El job falla y no se publica nada |
 
-GitHub Actions intenta la actualización los días 6, 8, 10, 12, 14, 16, 18 y 20 de cada mes a las 13:00 UTC (08:00 de Ecuador continental, UTC-5).
+Los datos nuevos no llegan a la rama principal (ni a Streamlit) antes del día 22. Entre el 13 y el 21 la candidata se puede revisar en GitHub.
 
-El período objetivo se calcula en tiempo de ejecución como el mes calendario anterior. En enero, el cálculo cambia automáticamente al diciembre del año anterior.
+Si la fuente va atrasada (por ejemplo, el objetivo es noviembre y solo hay octubre), se carga octubre: el criterio es "hay un corte posterior al publicado".
 
-Los reintentos existen porque la publicación oficial no ocurre siempre el mismo día. Un intento sin avance es un no-op normal, no un incidente.
+## Ejecución manual
 
-## Flujo del workflow
+En GitHub: **Actions → Actualizar Datos Bancarios → Run workflow**, y elegir la fase:
 
-```text
-schedule / workflow_dispatch
-        │
-        ▼
-checkout main + Python 3.11 + Chrome + dependencias
-        │
-        ▼
-validar los tres Parquet contra el mes objetivo
-        │
-        ├── completos ─► resumen y fin
-        │
-        ▼
-scripts/actualizar_datos.py
-        │
-        ├── código 2 ─► fuente sin avance, fin sin commit
-        ├── error ────► job fallido, datos anteriores preservados
-        ▼
-validar_actualizacion.py
-        │
-        ▼
-commit de cinco artefactos + push a main
-        │
-        ▼
-Streamlit detecta el commit y redespliega
-```
+- `preparar`: descarga y sube la candidata del mes, sin publicar (valor por defecto).
+- `validar`: valida la candidata del mes, sin publicar.
+- `publicar`: valida e integra la candidata sin esperar al día 22.
+- `auto`: lo mismo que haría el cron ese día.
 
-## Artefactos publicados como una unidad
-
-```text
-master_data/balance.parquet
-master_data/pyg.parquet
-master_data/camel.parquet
-master_data/metadata.json
-master_data/update_status.json
-```
-
-No se debe publicar un subconjunto de estos archivos para un corte nuevo.
-
-## Validación de la fuente
-
-`scripts/descargar.py` y `scripts/fuente_bancos.py` verifican antes de reemplazar la fuente local:
-
-- exactamente 23 descargas;
-- cada archivo es un ZIP legible;
-- rutas internas seguras, sin extracción fuera del staging;
-- exactamente un XLSX por entidad;
-- hojas `BAL`, `PYG` y `CAMEL` presentes;
-- fecha interna uniforme entre hojas y bancos;
-- fecha de corte igual al mes objetivo y posterior al Parquet publicado.
-
-La descarga se realiza en archivos y directorios temporales. La fuente vigente solo se reemplaza después de validar el staging completo.
-
-## Orquestador transaccional
-
-`scripts/actualizar_datos.py`:
-
-1. Comprueba el estado real de los Parquet.
-2. Captura el estado anterior de meses y bancos.
-3. Descarga y valida la fuente.
-4. Respalda los tres Parquet y los dos JSON en un directorio temporal.
-5. Ejecuta Balance, PyG y CAMEL.
-6. Comprueba que los artefactos existan.
-7. Ejecuta la puerta de calidad con el estado anterior.
-8. Genera `update_status.json` y limpia temporales.
-9. Si algo falla desde el ETL en adelante, restaura los cinco artefactos respaldados.
-
-## Códigos de salida
-
-| Código | Significado | GitHub Actions |
-|---:|---|---|
-| `0` | Actualización correcta o publicación ya completa | Éxito |
-| `2` | Fuente oficial todavía sin el mes objetivo | Éxito sin ETL/commit |
-| Otro | Error real de descarga, procesamiento o validación | Falla el job |
-
-El workflow usa `set +e` únicamente alrededor del orquestador para capturar el código `2`; después restablece `set -e`.
-
-## Puerta de publicación
-
-`scripts/validar_actualizacion.py` exige para Balance, PyG y CAMEL:
-
-- Parquet existente, legible y no vacío;
-- esquema obligatorio;
-- fecha válida y fecha máxima exacta;
-- continuidad mensual global;
-- 23 bancos únicos y 23 en el último corte;
-- cero duplicados en la clave de cada dataset;
-- fecha coherente en `metadata.json` y `bancos_error` vacío;
-- sin pérdida de meses, bancos o inicio histórico respecto del estado previo.
-
-Solo si esta validación pasa se prepara el commit automático.
-
-## Ejecución manual en GitHub
-
-Interfaz:
-
-1. Abrir el workflow **Actualizar Datos Bancarios** en la pestaña Actions del repositorio.
-2. Seleccionar **Run workflow**.
-3. Usar la rama `main`.
-4. Revisar el resumen y los pasos omitidos o ejecutados.
-
-CLI:
+En local, sin tocar Git:
 
 ```bash
-gh workflow run actualizar-datos.yml --repo cRistiancec/bancos --ref main
-gh run list --repo cRistiancec/bancos --workflow actualizar-datos.yml --limit 5
-gh run watch RUN_ID --repo cRistiancec/bancos --exit-status
-gh run view RUN_ID --repo cRistiancec/bancos --log
+pip install -r requirements-scraping.txt -r requirements-dev.txt
+python scripts/actualizar_datos.py      # 0 = ok o al día, 2 = sin mes nuevo, otro = error
+python scripts/validar_actualizacion.py --segun-metadata
+python -m pytest
 ```
 
-## Ejecución manual local
+## Puerta de calidad
 
-```bash
-python -m pip install -r requirements-scraping.txt
-python scripts/actualizar_datos.py
-echo $?
-```
+`scripts/validar_actualizacion.py` exige, para Balance, PyG y CAMEL: esquema, continuidad mensual, 23 bancos en total y en el último corte, cero claves duplicadas, fecha coherente con `metadata.json` y ninguna pérdida de meses, bancos o historia frente a lo publicado.
 
-En PowerShell, el código se consulta con `$LASTEXITCODE`.
+`scripts/actualizar_datos.py` es transaccional: si falla cualquier etapa después de la descarga, restaura los Parquet y JSON anteriores.
 
-Antes de publicar un resultado local:
+## Operación
 
-```bash
-python -m pytest tests/ -v
-python scripts/validar_actualizacion.py
-git diff --check
-```
-
-## Permisos y configuración de producción
-
-- La rama por defecto debe ser `main`; los cron solo se ejecutan desde la rama por defecto.
-- El workflow declara `permissions: contents: write` para el commit automático.
-- Streamlit Cloud debe apuntar al repositorio de despliegue vigente, rama `main`, archivo `app.py`.
-- El workflow tiene timeout de 30 minutos.
-- `NUMERO_ESPERADO_BANCOS = 23` es una barrera intencional. Una fusión, cierre o nueva entidad requiere revisión humana antes de cambiarlo.
-
-## Monitoreo
-
-Un run correcto puede terminar de dos formas:
-
-- **rápido/no-op:** la publicación ya está completa o la fuente aún no avanzó;
-- **actualización:** descarga, ETL, validación, commit y push.
-
-Revise siempre:
-
-- commit utilizado por el run;
-- período objetivo;
-- `Necesitaba actualizar` y `Datos nuevos` del resumen;
-- fecha y cobertura reportadas por la puerta de calidad;
-- existencia del commit automático cuando hubo avance real;
-- mes visible en la aplicación después del redespliegue.
-
-Para incidentes y rollback, consulte [OPERACION_Y_RECUPERACION.md](OPERACION_Y_RECUPERACION.md).
+- **Permisos.** El workflow usa solo `GITHUB_TOKEN` con `contents: write`. No requiere secretos. Si la rama principal se protege con reglas que impiden el push del bot, la fase `publicar` fallará y habrá que integrar la candidata con un pull request.
+- **Ramas candidatas.** El ciclo nunca borra ramas. Las `release/datos-*` ya integradas se pueden eliminar a mano cuando se quiera.
+- **Inactividad.** GitHub desactiva los workflows programados de un repositorio público tras 60 días sin actividad. Con una publicación mensual no ocurre; si la fuente se detiene dos meses, revisar la pestaña Actions y pulsar *Enable workflow*.
+- **Retención.** Los logs de cada ejecución quedan en Actions según la política del repositorio. Los archivos descargados no se versionan.
