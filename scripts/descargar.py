@@ -21,7 +21,8 @@ from pathlib import Path
 try:
     import config
     from fuente_bancos import (
-        fecha_publicada, hay_mes_nuevo, validar_directorio_fuentes, validar_zip,
+        fecha_publicada, hay_mes_nuevo, nombre_canonico,
+        validar_directorio_fuentes, validar_zip,
     )
 except ImportError:
     print("ERROR: No se encontro el archivo config.py")
@@ -394,14 +395,7 @@ def main():
                         r'SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s+\d{4}\s*$',
                         '', banco_name, flags=re.IGNORECASE).strip()
 
-                    # Correcciones para compatibilidad con master_data historico
-                    # El portal SBS usa nombres diferentes en ZIP vs Excel historico
-                    _name_fix = {
-                        'Atlántida': 'Atlantida',
-                        'Pacífico': 'Pacifico',
-                        'VisionFund Ecuador': 'VisionFund',
-                    }
-                    banco_name = _name_fix.get(banco_name, banco_name)
+                    banco_name = nombre_canonico(banco_name)
 
                     with zipfile.ZipFile(zip_path, 'r') as zip_ref:
 

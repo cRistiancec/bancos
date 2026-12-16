@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+import unicodedata
 import zipfile
 
 import pandas as pd
@@ -14,6 +15,23 @@ from openpyxl import load_workbook
 
 
 HOJAS_REQUERIDAS = ("BAL", "PYG", "CAMEL")
+
+# Nombres del portal que difieren de los usados en el historico de master_data.
+NOMBRES_HISTORICOS = {
+    "Atl\u00e1ntida": "Atlantida",
+    "Pac\u00edfico": "Pacifico",
+    "VisionFund Ecuador": "VisionFund",
+}
+
+
+def nombre_canonico(nombre: str) -> str:
+    """Nombre de banco tal como figura en master_data.
+
+    El portal entrega algunos nombres en Unicode NFD (vocal + tilde combinante):
+    hay que normalizar a NFC antes de buscar en la tabla de equivalencias.
+    """
+    limpio = " ".join(unicodedata.normalize("NFC", nombre).split())
+    return NOMBRES_HISTORICOS.get(limpio, limpio)
 
 
 @dataclass(frozen=True)
