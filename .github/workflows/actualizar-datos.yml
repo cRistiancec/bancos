@@ -1,25 +1,43 @@
+# Actualizacion mensual de datos. Autor: Eco. Cristian Coronel Quezada, MBA
+# La logica esta en scripts/ciclo_mensual.py (con pruebas en tests/).
+# Guia de operacion: docs/AUTOMATIZACION.md
 name: Actualizar Datos Bancarios
 
 on:
   schedule:
-    - cron: '0 13 10,12,14,16,18,20 * *'
+    # Dias 13 a 22 a las 14:17 UTC = 09:17 en Ecuador (UTC-5, sin horario de verano).
+    - cron: '17 14 13-22 * *'
   workflow_dispatch:
+    inputs:
+      fase:
+        description: 'auto decide segun el dia; "publicar" integra la candidata en la rama principal'
+        type: choice
+        default: preparar
+        options: [preparar, validar, publicar, auto]
+
+# Nunca dos ciclos a la vez.
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  actualizar-datos:
+  ciclo:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
-      - name: Checkout codigo
+      - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
 
-      - name: Configurar Python 3.11
+      - name: Configurar Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           cache: pip
 
       - name: Instalar Chrome
@@ -28,25 +46,13 @@ jobs:
           chrome-version: stable
 
       - name: Instalar dependencias
-        run: pip install -r requirements-scraping.txt
+        run: pip install -r requirements-scraping.txt -r requirements-dev.txt
 
-      - name: Ejecutar actualizacion de datos
-        id: ejecutar
-        run: python scripts/actualizar_datos.py
-        continue-on-error: true
-
-      - name: Verificar resultado
+      - name: Ejecutar ciclo mensual
+        env:
+          FASE: ${{ inputs.fase || 'auto' }}
+          RAMA_PRINCIPAL: ${{ github.event.repository.default_branch }}
         run: |
-          if [ "${{ steps.ejecutar.outcome }}" != "success" ]; then
-            echo "El script fallo con errores."
-            exit 1
-          fi
-
-      - name: Commit y push de datos actualizados
-        if: steps.ejecutar.outcome == 'success'
-        run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git add master_data/
-          git diff --staged --quiet || git commit -m "Actualizar datos bancarios $(date +'%Y-%m')"
-          git push origin master
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/ciclo_mensual.py "$FASE" --rama-principal "$RAMA_PRINCIPAL"

@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+import unicodedata
 import zipfile
 
 import pandas as pd
@@ -14,6 +15,23 @@ from openpyxl import load_workbook
 
 
 HOJAS_REQUERIDAS = ("BAL", "PYG", "CAMEL")
+
+# Nombres del portal que difieren de los usados en el historico de master_data.
+NOMBRES_HISTORICOS = {
+    "Atl\u00e1ntida": "Atlantida",
+    "Pac\u00edfico": "Pacifico",
+    "VisionFund Ecuador": "VisionFund",
+}
+
+
+def nombre_canonico(nombre: str) -> str:
+    """Nombre de banco tal como figura en master_data.
+
+    El portal entrega algunos nombres en Unicode NFD (vocal + tilde combinante):
+    hay que normalizar a NFC antes de buscar en la tabla de equivalencias.
+    """
+    limpio = " ".join(unicodedata.normalize("NFC", nombre).split())
+    return NOMBRES_HISTORICOS.get(limpio, limpio)
 
 
 @dataclass(frozen=True)
@@ -102,6 +120,29 @@ def validar_directorio_fuentes(
             f"{fecha_esperada:%Y-%m-%d}"
         )
     return inspecciones
+
+
+def hay_mes_nuevo(fecha_fuente, fecha_publicada) -> bool:
+    """True si la fuente trae un corte posterior al ya publicado.
+
+    Se compara contra lo publicado y no contra el mes calendario anterior: si
+    la fuente va dos meses atrasada, el mes intermedio tambien debe cargarse.
+    """
+    if fecha_publicada is None:
+        return True
+    fin = lambda f: pd.Timestamp(f).normalize() + pd.offsets.MonthEnd(0)
+    return fin(fecha_fuente) > fin(fecha_publicada)
+
+
+def fecha_publicada(metadata_path: Path):
+    """Ultimo corte en master_data segun metadata.json, o None si no existe."""
+    import json
+
+    ruta = Path(metadata_path)
+    if not ruta.exists():
+        return None
+    valor = json.loads(ruta.read_text(encoding="utf-8")).get("fecha_max")
+    return pd.Timestamp(valor) if valor else None
 
 
 def validar_zip(ruta: Path) -> list[str]:

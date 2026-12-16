@@ -20,7 +20,10 @@ from pathlib import Path
 
 try:
     import config
-    from fuente_bancos import validar_directorio_fuentes, validar_zip
+    from fuente_bancos import (
+        fecha_publicada, hay_mes_nuevo, nombre_canonico,
+        validar_directorio_fuentes, validar_zip,
+    )
 except ImportError:
     print("ERROR: No se encontro el archivo config.py")
     print("Asegurate de estar en la carpeta correcta del proyecto")
@@ -392,14 +395,7 @@ def main():
                         r'SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s+\d{4}\s*$',
                         '', banco_name, flags=re.IGNORECASE).strip()
 
-                    # Correcciones para compatibilidad con master_data historico
-                    # El portal SBS usa nombres diferentes en ZIP vs Excel historico
-                    _name_fix = {
-                        'Atlántida': 'Atlantida',
-                        'Pacífico': 'Pacifico',
-                        'VisionFund Ecuador': 'VisionFund',
-                    }
-                    banco_name = _name_fix.get(banco_name, banco_name)
+                    banco_name = nombre_canonico(banco_name)
 
                     with zipfile.ZipFile(zip_path, 'r') as zip_ref:
 
@@ -435,8 +431,9 @@ def main():
         fecha_fuente = inspecciones[0].fecha_corte
         print(f"Fecha de corte validada: {fecha_fuente:%Y-%m-%d}")
 
-        if fecha_fuente < fecha_esperada:
-            print(f"La fuente llega a {fecha_fuente:%Y-%m-%d}; esperada {fecha_esperada:%Y-%m-%d}. Sin datos nuevos.")
+        publicada = fecha_publicada(Path(__file__).resolve().parent.parent / "master_data" / "metadata.json")
+        if not hay_mes_nuevo(fecha_fuente, publicada):
+            print(f"La fuente llega a {fecha_fuente:%Y-%m-%d} y ya esta publicado hasta {publicada:%Y-%m-%d}. Sin datos nuevos.")
             shutil.rmtree(carpeta_temporal, ignore_errors=True)
             sys.exit(2)
 

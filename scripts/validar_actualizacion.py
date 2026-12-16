@@ -17,6 +17,7 @@ import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).parent))
 import config
+from fuente_bancos import fecha_publicada
 
 
 ROOT_DIR = Path(__file__).parent.parent
@@ -213,6 +214,10 @@ def validar_actualizacion(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fecha-esperada", help="Fecha de corte YYYY-MM-DD")
+    parser.add_argument(
+        "--segun-metadata", action="store_true",
+        help="Usar como fecha de corte la fecha_max de metadata.json",
+    )
     parser.add_argument("--estado-anterior", type=Path)
     parser.add_argument("--capturar-estado", type=Path)
     args = parser.parse_args()
@@ -229,6 +234,8 @@ def main() -> int:
     if args.estado_anterior:
         anterior = json.loads(args.estado_anterior.read_text(encoding="utf-8"))
     fecha = pd.Timestamp(args.fecha_esperada) if args.fecha_esperada else None
+    if fecha is None and args.segun_metadata:
+        fecha = fecha_publicada(MASTER_DATA_DIR / "metadata.json")
     estado = validar_actualizacion(fecha, anterior)
     print("VALIDACION MENSUAL OK")
     for nombre, datos in estado.items():

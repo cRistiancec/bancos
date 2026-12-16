@@ -93,6 +93,72 @@ INDICADORES_CAMEL = {
 }
 
 
+# Etiqueta que debe encontrarse en cada fila de INDICADORES_CAMEL (verificadas en
+# los 23 boletines de noviembre 2026). La extraccion es por numero de fila: sin
+# esta comprobacion, una fila insertada en la fuente cruzaria los indicadores.
+ETIQUETAS_ESPERADAS = {
+    6: 'INDICE DE SOLVENCIA PTC/APPR',
+    9: 'ACTIVOS IMPRODUCTIVOS NETOS / TOTAL ACTIVOS',
+    10: 'CARTERA TOTAL / ACTIVO TOTAL',
+    11: 'INVERSIONES / TOTAL ACTIVO',
+    12: 'PARTICIPACION DE CREDITO INMOBILIARIO Y DE VIVIENDA DE INTERES PUBLICO',
+    13: 'PARTICIPACION DE CREDITO PRODUCTIVO NUEVO',
+    14: 'PARTICIPACION DE CREDITO DE CONSUMO',
+    15: 'PARTICIPACION DE CREDITO INMOBILIARIO',
+    16: 'PARTICIPACION DE CREDITO DE MICROCREDITO',
+    17: 'PARTICIPACION DE CREDITO DE VIVIENDA DE INTERES SOCIAL Y PUBLICO',
+    18: 'PARTICIPACION DE CREDITO EDUCATIVO',
+    19: 'PARTICIPACION DE CREDITO INVERSION PUBLICA',
+    22: 'MOROSIDAD TOTAL',
+    23: 'MOROSIDAD DE CREDITO INMOBILIARIO Y DE VIVIENDA DE INTERES PUBLICO',
+    24: 'MOROSIDAD DE CREDITO PRODUCTIVO NUEVO',
+    25: 'MOROSIDAD DE CREDITO DE CONSUMO',
+    26: 'MOROSIDAD DE CREDITO INMOBILIARIA',
+    27: 'MOROSIDAD DE CREDITO DE MICROCREDITO',
+    28: 'MOROSIDAD DE CREDITO DE VIVIENDA DE INTERES SOCIAL Y PUBLICO',
+    30: 'MOROSIDAD DE CREDITO EDUCATIVO',
+    31: 'MOROSIDAD DE CREDITO INVERSION PUBLICA',
+    33: 'COBERTURA TOTAL CARTERA',
+    34: 'COBERTURA DE CREDITO INMOBILIARIO Y DE VIVIENDA DE INTERES PUBLICO',
+    35: 'COBERTURA DE CREDITO PRODUCTIVO NUEVO',
+    36: 'COBERTURA DE CREDITO DE CONSUMO',
+    37: 'COBERTURA DE CREDITO INMOBILIARIA',
+    38: 'COBERTURA DE CREDITO DE MICROCREDITO',
+    39: 'COBERTURA DE CREDITO DE VIVIENDA DE INTERES SOCIAL Y PUBLICO',
+    40: 'COBERTURA DE CREDITO EDUCATIVO',
+    41: 'COBERTURA DE CREDITO INVERSION PUBLICA',
+    43: 'ACTIVOS PRODUCTIVOS / PASIVOS CON COSTO',
+    44: 'GASTOS DE OPERACION/ MARGEN NETO FINANCIERO',
+    45: 'GASTOS DE PERSONAL /TOTAL ACTIVO PROMEDIO',
+    46: 'GASTOS DE OPERACION / TOTAL ACTIVO PROMEDIO',
+    48: 'RENDIMIENTO OPERATIVO SOBRE ACTIVO(ROA)',
+    49: 'RENDIMIENTO SOBRE PATRIMONIO (ROE)',
+    51: 'DEPENDENCIA SPREAD',
+    52: 'DEPENDENCIA BRECHA',
+    54: 'INDICE DE LIQUIDEZ FONDOS DISPONIBLES / TOTAL DEPOSITOS A CORTO PLAZO',
+}
+
+
+def _clave_etiqueta(valor) -> str:
+    """Etiqueta sin tildes, espacios ni puntuacion, para comparar."""
+    if valor is None or (not isinstance(valor, str) and pd.isna(valor)):
+        return ''
+    texto = unicodedata.normalize('NFKD', str(valor)).upper()
+    return ''.join(c for c in texto if c.isalnum())
+
+
+def validar_etiquetas(df_excel: pd.DataFrame) -> None:
+    """Falla si alguna fila no contiene el indicador que se va a extraer de ella."""
+    for fila, (codigo, _, columna, _) in INDICADORES_CAMEL.items():
+        col = {'B': 1, 'C': 2}[columna]
+        real = df_excel.iloc[fila - 1, col] if fila - 1 < len(df_excel) else None
+        if _clave_etiqueta(real) != _clave_etiqueta(ETIQUETAS_ESPERADAS[fila]):
+            raise ValueError(
+                f"Hoja CAMEL con estructura inesperada: en {columna}{fila} se esperaba "
+                f"'{ETIQUETAS_ESPERADAS[fila]}' ({codigo}) y se encontro {real!r}"
+            )
+
+
 def extraer_nombre_banco(ruta_archivo: Path) -> str:
     """Extrae el nombre del banco de la ruta del archivo, quitando el sufijo MES ANNO."""
     nombre_carpeta = ruta_archivo.parent.name
@@ -116,6 +182,8 @@ def procesar_archivo_camel(ruta_archivo: Path) -> pd.DataFrame:
     try:
         # Leer hoja CAMEL sin headers
         df_excel = pd.read_excel(ruta_archivo, sheet_name='CAMEL', header=None)
+
+        validar_etiquetas(df_excel)
 
         banco = unicodedata.normalize('NFC', extraer_nombre_banco(ruta_archivo))
 
