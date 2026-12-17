@@ -60,11 +60,11 @@ col1, col2 = st.columns(2)
 with col1:
     bancos_filtro = st.multiselect("Filtrar por banco (opcional)", options=sorted(df['banco'].unique()))
 with col2:
-    fechas_disponibles = sorted(df['fecha'].dropna().unique(), reverse=True)
+    fechas_disponibles = sorted(df['fecha'].dropna().unique())
     rango_fechas = st.select_slider(
         "Rango de fechas",
         options=fechas_disponibles,
-        value=(fechas_disponibles[-1], fechas_disponibles[0]),
+        value=(fechas_disponibles[-1], fechas_disponibles[-1]),
         format_func=lambda x: x.strftime('%b %Y')
     )
 
@@ -77,6 +77,12 @@ st.markdown(f"**{len(df_export):,} registros** listos para exportar (de {calidad
 st.dataframe(df_export.head(50), width='stretch', height=300)
 if len(df_export) > 50:
     st.caption("Mostrando las primeras 50 filas. La exportación incluye el conjunto completo filtrado.")
+
+# Por encima de esto, generar el archivo agota la memoria de Streamlit Cloud.
+MAX_FILAS_EXPORTACION = 200_000
+if len(df_export) > MAX_FILAS_EXPORTACION:
+    st.info(f"La selección supera las {MAX_FILAS_EXPORTACION:,} filas. Acorta el rango de fechas o filtra por banco para descargarla.")
+    st.stop()
 
 col_csv, col_xlsx, col_pdf = st.columns(3)
 with col_csv:
